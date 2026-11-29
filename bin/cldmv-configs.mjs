@@ -2,13 +2,13 @@
 /**
  *
  *	@Project: @cldmv/configs
- *	@Filename: /bin/cldmv-configs.mjs
+ *	@Filename: bin/cldmv-configs.mjs
  *	@Date: 2026-10-11T12:45:33-07:00 (1791747933)
  *	@Author: Nate Corcoran <CLDMV>
  *	@Email: <Shinrai@users.noreply.github.com>
  *	-----
  *	@Last modified by: Nate Corcoran <CLDMV> (Shinrai@users.noreply.github.com)
- *	@Last modified time: 2026-10-11T13:10:36-07:00 (1791749436)
+ *	@Last modified time: 2026-11-28T22:40:50-08:00 (1795934450)
  *	-----
  *	@Copyright: Copyright (c) 2013-2026 Catalyzed Motivation Inc. All rights reserved.
  *
