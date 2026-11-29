@@ -1,13 +1,13 @@
 /**
  *
  *	@Project: @cldmv/configs
- *	@Filename: /tests/helpers/package.mjs
+ *	@Filename: tests/helpers/package.mjs
  *	@Date: 2026-09-28T21:22:58-07:00 (1790655778)
  *	@Author: Nate Corcoran <CLDMV>
  *	@Email: <Shinrai@users.noreply.github.com>
  *	-----
  *	@Last modified by: Nate Corcoran <CLDMV> (Shinrai@users.noreply.github.com)
- *	@Last modified time: 2026-10-03T19:43:16-07:00 (1791081796)
+ *	@Last modified time: 2026-11-28T22:40:50-08:00 (1795934450)
  *	-----
  *	@Copyright: Copyright (c) 2013-2026 Catalyzed Motivation Inc. All rights reserved.
  *
