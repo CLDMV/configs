@@ -1,13 +1,13 @@
 /**
  *
  *	@Project: @cldmv/configs
- *	@Filename: /.configs/vitest.config.mjs
+ *	@Filename: .configs/vitest.config.mjs
  *	@Date: 2026-09-28T21:22:58-07:00 (1790655778)
  *	@Author: Nate Corcoran <CLDMV>
  *	@Email: <Shinrai@users.noreply.github.com>
  *	-----
  *	@Last modified by: Nate Corcoran <CLDMV> (Shinrai@users.noreply.github.com)
- *	@Last modified time: 2026-10-11T12:31:03-07:00 (1791747063)
+ *	@Last modified time: 2026-11-28T22:40:49-08:00 (1795934449)
  *	-----
  *	@Copyright: Copyright (c) 2013-2026 Catalyzed Motivation Inc. All rights reserved.
  *
