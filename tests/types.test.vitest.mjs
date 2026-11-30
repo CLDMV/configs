@@ -19,7 +19,7 @@
  * `tmp/`, shaped after a real fleet package (lib-process: one entry; uuid: conditional exports and an `imports` map; gh-broker: `.d.ts`
  * under `types/core`). The tsc tests link this repository's own `typescript` and `@types/node` into the fixture.
  */
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -77,9 +77,44 @@ function fixture({ manifest, files = {}, packaging, license = true, tools = fals
  * @returns {{ status: number | null, stdout: string, stderr: string }} The result.
  */
 function run(cwd, ...args) {
-	const result = spawnSync(process.execPath, [bin, ...args], { cwd, encoding: "utf8", timeout: 60_000 });
+	return runEnv(cwd, {}, ...args);
+}
+
+/**
+ * Runs the bin with extra environment variables.
+ * @param {string} cwd - Working directory.
+ * @param {Record<string, string>} env - Added to the environment.
+ * @param {...string} args - Command-line arguments.
+ * @returns {{ status: number | null, stdout: string, stderr: string }} The result.
+ */
+function runEnv(cwd, env, ...args) {
+	const result = spawnSync(process.execPath, [bin, ...args], { cwd, encoding: "utf8", timeout: 60_000, env: { ...process.env, ...env } });
 	return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
+
+/**
+ * Starts the bin without waiting, with extra environment variables.
+ * @param {string} cwd - Working directory.
+ * @param {Record<string, string>} env - Added to the environment.
+ * @param {...string} args - Command-line arguments.
+ * @returns {import("node:child_process").ChildProcess} The child.
+ */
+function start(cwd, env, ...args) {
+	return spawn(process.execPath, [bin, ...args], { cwd, env: { ...process.env, ...env }, stdio: "ignore" });
+}
+
+/**
+ * A fresh, empty folder to stand in for the system temp folder (TMPDIR), so a test can see what the check leaves there.
+ * @returns {string} The folder.
+ */
+const fakeTmp = () => mkdtempSync(path.join(scratch, "os-tmp-"));
+
+/**
+ * The consumer check's temporary projects in a temp folder (Node's own compile cache may sit beside them).
+ * @param {string} tmp - The temp folder.
+ * @returns {string[]} Their names.
+ */
+const checkProjects = (tmp) => readdirSync(tmp).filter((name) => name.startsWith("cldmv-types-check-"));
 
 const read = (dir, file) => readFileSync(path.join(dir, file), "utf8");
 const readJson = (dir, file) => JSON.parse(read(dir, file));
@@ -813,11 +848,35 @@ describe("types check: tsc consumer check", () => {
 		mkdirSync(path.join(dir, "tmp"));
 		put(dir, "tmp/keep.txt", "mine\n");
 		expect(run(dir, "types", "build", "--no-headers").status).toBe(0);
-		const result = run(dir, "types", "check");
+		const tmp = fakeTmp();
+		const result = runEnv(dir, { TMPDIR: tmp, TMP: tmp, TEMP: tmp }, "types", "check");
 		expect(result.status).toBe(1);
 		expect(result.stdout).toContain("the consumer does not type-check");
 		expect(result.stdout).toContain("TS2304");
+		// The temporary project went in the (stand-in) system temp folder, and is gone after the failing check.
+		expect(checkProjects(tmp)).toEqual([]);
 		expect(readdirSync(path.join(dir, "tmp"))).toEqual(["keep.txt"]);
+	});
+
+	it.skipIf(process.platform === "win32")("removes the temporary project when the check is stopped by SIGTERM", async () => {
+		const dir = uuidRepo({ fixture: { tools: true } });
+		expect(run(dir, "types", "build", "--no-headers").status).toBe(0);
+		const tmp = fakeTmp();
+		const child = start(dir, { TMPDIR: tmp }, "types", "check");
+		const exited = new Promise((resolve) => child.on("exit", (code, signal) => resolve({ code, signal })));
+		let seen = false;
+		for (let i = 0; i < 1500 && child.exitCode === null && child.signalCode === null; i += 1) {
+			if (checkProjects(tmp).length > 0) {
+				seen = true;
+				child.kill("SIGTERM");
+				break;
+			}
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
+		const outcome = await exited;
+		expect(seen, "the check never created its temporary project").toBe(true);
+		expect(outcome).toEqual({ code: null, signal: "SIGTERM" });
+		expect(checkProjects(tmp)).toEqual([]);
 	});
 
 	it("fails when a stub promises a default export the declaration lacks", () => {

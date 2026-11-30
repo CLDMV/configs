@@ -1183,6 +1183,9 @@ function publishedFiles(root) {
 	}
 }
 
+/** Prefix of the consumer check's temporary project in the system temp folder. */
+const TEMP_PREFIX = "cldmv-types-check-";
+
 /** Conditions every consumer run already covers; any other condition on a types leaf gets a run of its own. */
 const COVERED_CONDITIONS = new Set(["types", "import", "require", "default", "node", "browser", "module-sync"]);
 
@@ -1242,8 +1245,11 @@ function consumerCheck(ctx, subpaths, carvedManifest) {
 	const extraConditions = [
 		...new Set(ctx.leaves.flatMap((/** @type {Leaf} */ leaf) => leaf.conditions.filter((c) => !COVERED_CONDITIONS.has(c))))
 	].sort();
-	// Outside the repository, so nothing resolves through the repository's own node_modules.
-	const dir = mkdtempSync(path.join(os.tmpdir(), "cldmv-configs-types-"));
+	// A deliberate exception to keeping scratch in the repository's tmp/: the temporary project lives in the system temp folder because
+	// module resolution walks up through every parent node_modules. Under the repository it would find packages in the repository's own
+	// node_modules and hide a dependency the published types package doesn't declare. It is removed on every exit path: the finally
+	// below covers success and failure, and the signal handlers cover SIGINT, SIGTERM and SIGHUP.
+	const dir = mkdtempSync(path.join(os.tmpdir(), TEMP_PREFIX));
 	const modules = path.join(dir, "node_modules");
 	const corePath = path.join(modules, ...rootName.split("/"));
 	const typesCopy = path.join(modules, ...typesName.split("/"));
@@ -1251,6 +1257,41 @@ function consumerCheck(ctx, subpaths, carvedManifest) {
 	const links = [];
 	/** @type {Result[]} */
 	const results = [];
+	let cleaned = false;
+	/**
+	 * Removes the links into the repository's node_modules on their own first, and the temporary project only when every one is gone, so
+	 * the recursive delete can never reach the repository. Safe to call more than once.
+	 * @returns {boolean} False when a link could not be removed and the project was left in place.
+	 */
+	const cleanup = () => {
+		if (cleaned) return true;
+		cleaned = true;
+		let linksGone = true;
+		for (const link of links) {
+			try {
+				rmSync(link, { force: true });
+			} catch {
+				/* checked below */
+			}
+			try {
+				lstatSync(link);
+				linksGone = false;
+			} catch {
+				/* gone */
+			}
+		}
+		if (linksGone) rmSync(dir, { recursive: true, force: true });
+		return linksGone;
+	};
+	const signals = /** @type {const} */ (["SIGINT", "SIGTERM", "SIGHUP"]);
+	/** @param {NodeJS.Signals} signal - The signal received. */
+	const onSignal = (signal) => {
+		cleanup();
+		for (const name of signals) process.removeListener(name, onSignal);
+		// Re-raise with no listener left, so the process ends the way the signal asked.
+		process.kill(process.pid, signal);
+	};
+	for (const name of signals) process.on(name, onSignal);
 	try {
 		// Its own package.json keeps the temporary project from resolving the root package by self-reference.
 		writeFileSync(
@@ -1307,7 +1348,7 @@ function consumerCheck(ctx, subpaths, carvedManifest) {
 				cjs
 			}))
 		];
-		runs.forEach((run, index) => {
+		for (const [index, run] of runs.entries()) {
 			const tsconfig = `tsconfig.${index}.json`;
 			const compilerOptions = {
 				module: run.module,
@@ -1326,6 +1367,11 @@ function consumerCheck(ctx, subpaths, carvedManifest) {
 				[path.join(root, "node_modules", "typescript", tscBin), "-p", tsconfig, "--pretty", "false"],
 				{ cwd: dir, encoding: "utf8" }
 			);
+			if (result.signal) {
+				// tsc was stopped by a signal (Ctrl+C reaches the whole process group): stop here, the finally cleans up.
+				results.push({ area: "tsc", name: `tsc ${run.label}`, level: "problem", message: `tsc was stopped by ${result.signal}` });
+				break;
+			}
 			if (result.status === 0)
 				results.push({
 					area: "tsc",
@@ -1343,32 +1389,20 @@ function consumerCheck(ctx, subpaths, carvedManifest) {
 					.join("\n");
 				results.push({ area: "tsc", name: `tsc ${run.label}`, level: "problem", message: `the consumer does not type-check:\n${output}` });
 			}
-		});
-	} finally {
-		// Remove the links into the repository's node_modules on their own first, and only remove the temporary project when every one
-		// is gone, so the recursive delete can never reach the repository.
-		let linksGone = true;
-		for (const link of links) {
-			try {
-				rmSync(link, { force: true });
-			} catch {
-				/* checked below */
-			}
-			try {
-				lstatSync(link);
-				linksGone = false;
-			} catch {
-				/* gone */
-			}
 		}
-		if (linksGone) rmSync(dir, { recursive: true, force: true });
-		else
+	} finally {
+		if (!cleanup())
 			results.push({
 				area: "tsc",
 				name: "cleanup",
 				level: "problem",
 				message: `could not remove the links in ${dir}; left it in place rather than delete through them`
 			});
+		// A signal that arrived while tsc ran is delivered once the event loop turns, which is after this function returns; keep the
+		// handlers until then (setImmediate runs after that delivery) so it still ends the process.
+		setImmediate(() => {
+			for (const name of signals) process.removeListener(name, onSignal);
+		});
 	}
 	return results;
 }
