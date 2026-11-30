@@ -82,10 +82,25 @@ describe("the bin file", () => {
 		expect(syntax.status, syntax.stderr).toBe(0);
 	});
 
-	it("has no imports beyond Node built-ins", () => {
-		const specifiers = [...readFileSync(bin, "utf8").matchAll(/^import .* from "([^"]+)";$/gm)].map((match) => match[1]);
-		expect(specifiers.length).toBeGreaterThan(0);
-		for (const specifier of specifiers) expect(specifier.startsWith("node:"), specifier).toBe(true);
+	it("has no imports beyond Node built-ins and its sibling modules in bin/", () => {
+		const binDir = path.dirname(bin);
+		const pending = [bin];
+		const seen = new Set();
+		while (pending.length > 0) {
+			const file = /** @type {string} */ (pending.pop());
+			if (seen.has(file)) continue;
+			seen.add(file);
+			const specifiers = [...readFileSync(file, "utf8").matchAll(/^import [^;]*? from "([^"]+)";$/gm)].map((match) => match[1]);
+			expect(specifiers.length, file).toBeGreaterThan(0);
+			for (const specifier of specifiers) {
+				if (specifier.startsWith("./")) {
+					const sibling = path.join(binDir, specifier);
+					expect(path.dirname(sibling), specifier).toBe(binDir);
+					pending.push(sibling);
+				} else expect(specifier.startsWith("node:"), specifier).toBe(true);
+			}
+		}
+		expect(seen.size).toBeGreaterThan(1);
 	});
 });
 

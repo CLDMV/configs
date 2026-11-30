@@ -29,6 +29,7 @@ const INTENDED_FILES = [
 	"LICENSE",
 	"README.md",
 	"bin/cldmv-configs.mjs",
+	"bin/types.mjs",
 	"eslint.config.mjs",
 	"fix-headers.json",
 	"package.json",

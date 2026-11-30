@@ -15,14 +15,16 @@
  */
 
 /**
- * @fileoverview cldmv-configs: adopt the shared @cldmv/configs files in a repository (`init`), report drift (`check`) and refresh the
- * managed region of `.prettierignore` (`sync`). Plain ESM, Node built-ins only.
+ * @fileoverview cldmv-configs: adopt the shared @cldmv/configs files in a repository (`init`), report drift (`check`), refresh the
+ * managed region of `.prettierignore` (`sync`), and build and check a repository's `<pkg>-types` package (`types`, in ./types.mjs).
+ * Plain ESM, Node built-ins only.
  *
  * Exit codes: 0 ok, 1 drift or problems found, 2 usage or I/O error.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { runTypes } from "./types.mjs";
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const shippedPackage = JSON.parse(readFileSync(path.join(packageRoot, "package.json"), "utf8"));
@@ -128,6 +130,7 @@ Commands:
   init     Create the missing .configs/ stubs, the Prettier ignore file and standard npm scripts (never overwrites)
   check    Report drift from the shared configs without writing anything
   sync     Refresh the managed block of the Prettier ignore file from the shipped file
+  types    Build (types build) and check (types check) the repository's <pkg>-types declarations package; never publishes
 
 Options:
   -h, --help   Show help (also after a command: cldmv-configs init --help)
@@ -711,6 +714,7 @@ const count = (results, level) => results.filter((result) => result.level === le
  */
 function main(argv) {
 	let json = false;
+	if (argv[0] === "types") return runTypes(argv.slice(1));
 	try {
 		const { command, flags, values } = parseArgs(argv);
 		json = flags.has("--json");
