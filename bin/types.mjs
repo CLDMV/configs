@@ -92,8 +92,9 @@ Checks, without writing anything in the repository:
   - every published types target points at an existing stub under types/stub/
   - every stub re-exports a subpath the carved package exports, and that subpath's files exist
   - every #... import and every relative import in the carved declarations resolves inside the carved package
-  - a generated consumer importing every typed subpath type-checks with the repository's own typescript: nodenext (with
-    @types/node when installed) and bundler (without)
+  - a generated consumer importing every typed subpath type-checks with the repository's own typescript: nodenext and bundler,
+    both with @types/node when installed, except that a package with a browser condition runs bundler with that condition and
+    without @types/node
 Run "cldmv-configs types build" first.
 
 Options:
@@ -1098,6 +1099,7 @@ function consumerCheck(ctx, subpaths) {
 			}
 		];
 	const hasNodeTypes = existsSync(path.join(root, "node_modules", "@types", "node", "package.json"));
+	const browser = ctx.leaves.some((/** @type {Leaf} */ leaf) => leaf.conditions.includes("browser"));
 	const tmpBase = path.join(root, "tmp");
 	const madeTmp = !existsSync(tmpBase);
 	let dir;
@@ -1128,7 +1130,22 @@ function consumerCheck(ctx, subpaths) {
 				moduleResolution: "nodenext",
 				types: hasNodeTypes ? ["node"] : []
 			},
-			{ label: "bundler without @types/node", module: "esnext", moduleResolution: "bundler", types: [] }
+			// A package that declares a browser condition promises declarations that work without Node's globals, so its bundler run
+			// leaves @types/node out to prove it. Any other package is a Node package and gets @types/node in both runs.
+			browser
+				? {
+						label: "bundler (browser) without @types/node",
+						module: "esnext",
+						moduleResolution: "bundler",
+						types: [],
+						conditions: ["browser"]
+					}
+				: {
+						label: `bundler${hasNodeTypes ? " with @types/node" : " (no @types/node installed)"}`,
+						module: "esnext",
+						moduleResolution: "bundler",
+						types: hasNodeTypes ? ["node"] : []
+					}
 		];
 		for (const run of runs) {
 			const tsconfig = `tsconfig.${run.moduleResolution}.json`;
@@ -1140,7 +1157,8 @@ function consumerCheck(ctx, subpaths) {
 				noEmit: true,
 				skipLibCheck: false,
 				preserveSymlinks: true,
-				types: run.types
+				types: run.types,
+				...(run.conditions ? { customConditions: run.conditions } : {})
 			};
 			writeFileSync(path.join(dir, tsconfig), `${JSON.stringify({ compilerOptions, files: ["consumer.mts"] }, null, "\t")}\n`);
 			const result = spawnSync(

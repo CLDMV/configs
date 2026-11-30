@@ -650,8 +650,22 @@ describe("types check: tsc consumer check", () => {
 		const result = run(dir, "types", "check");
 		expect(result.status, result.stdout).toBe(0);
 		expect(result.stdout).toContain("ok       tsc nodenext with @types/node: the consumer type-checks (1 subpath(s))");
-		expect(result.stdout).toContain("ok       tsc bundler without @types/node: the consumer type-checks");
+		expect(result.stdout).toContain("ok       tsc bundler with @types/node: the consumer type-checks");
 		expect(existsSync(path.join(dir, "tmp"))).toBe(false);
+	});
+
+	it("lets a Node package's declarations use Node's types under bundler resolution", () => {
+		const dir = plainRepo({
+			fixture: { tools: true },
+			files: {
+				"types/src/index.d.mts":
+					"export declare function alive(pid: number): Promise<boolean>;\nexport declare const stream: NodeJS.ReadableStream;\n"
+			}
+		});
+		expect(run(dir, "types", "build", "--no-headers").status).toBe(0);
+		const result = run(dir, "types", "check");
+		expect(result.status, result.stdout).toBe(0);
+		expect(result.stdout).toContain("ok       tsc bundler with @types/node");
 	});
 
 	it("type-checks conditional exports, the #imports map and default exports (uuid)", () => {
@@ -660,6 +674,19 @@ describe("types check: tsc consumer check", () => {
 		const result = run(dir, "types", "check");
 		expect(result.status, result.stdout).toBe(0);
 		expect(result.stdout).toContain("(2 subpath(s))");
+		// A browser condition means the declarations promise to work without Node's globals, so that run leaves @types/node out.
+		expect(result.stdout).toContain("ok       tsc bundler (browser) without @types/node");
+	});
+
+	it("fails a browser-conditioned package whose browser declarations need Node's types", () => {
+		const dir = uuidRepo({
+			fixture: { tools: true },
+			files: { "types/src/lib/rng-browser.d.mts": "declare function rng(): Buffer;\nexport { rng as default };\n" }
+		});
+		expect(run(dir, "types", "build", "--no-headers").status).toBe(0);
+		const result = run(dir, "types", "check");
+		expect(result.status).toBe(1);
+		expect(result.stdout).toContain("problem  tsc bundler (browser) without @types/node");
 	});
 
 	it("fails when the declarations do not type-check, and leaves no temporary project behind", () => {
