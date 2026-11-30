@@ -77,7 +77,7 @@ function fixture({ manifest, files = {}, packaging, license = true, tools = fals
  * @returns {{ status: number | null, stdout: string, stderr: string }} The result.
  */
 function run(cwd, ...args) {
-	const result = spawnSync(process.execPath, [bin, ...args], { cwd, encoding: "utf8" });
+	const result = spawnSync(process.execPath, [bin, ...args], { cwd, encoding: "utf8", timeout: 60_000 });
 	return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
@@ -402,6 +402,125 @@ describe("types build: default-export detection", () => {
 		expect(read(dir, "types/stub/a.d.mts")).toContain('export { default } from "@cldmv/defaults-types/a";');
 		expect(read(dir, "types/stub/b.d.mts")).toContain('export { default } from "@cldmv/defaults-types/b";');
 		expect(read(dir, "types/stub/c.d.mts")).toBe('export * from "@cldmv/defaults-types/c";\n');
+	});
+
+	it("adds it for a re-exported default (`export { default } from`), and not for `default as name`", () => {
+		const dir = fixture({
+			manifest: {
+				name: "@cldmv/defaults",
+				version: "3.1.0",
+				exports: {
+					"./d": { types: "./types/stub/d.d.mts" },
+					"./e": { types: "./types/stub/e.d.mts" },
+					"./f": { types: "./types/stub/f.d.mts" }
+				}
+			},
+			files: {
+				"types/src/d.d.mts": 'export { default } from "./impl.mjs";\n',
+				"types/src/e.d.mts": 'export { v4, default, type Options } from "./impl.mjs";\n',
+				"types/src/f.d.mts": 'export { default as impl } from "./impl.mjs";\n',
+				"types/src/impl.d.mts": "export default function impl(): void;\nexport declare function v4(): string;\nexport type Options = {};\n"
+			}
+		});
+		expect(run(dir, "types", "build", "--no-headers").status).toBe(0);
+		expect(read(dir, "types/stub/d.d.mts")).toContain('export { default } from "@cldmv/defaults-types/d";');
+		expect(read(dir, "types/stub/e.d.mts")).toContain('export { default } from "@cldmv/defaults-types/e";');
+		expect(read(dir, "types/stub/f.d.mts")).toBe('export * from "@cldmv/defaults-types/f";\n');
+	});
+});
+
+describe("types build: targets outside the repository", () => {
+	it("refuses an absolute or `..` published target without hanging", () => {
+		for (const target of ["/abs/index.d.mts", "../outside/index.d.mts"]) {
+			const dir = fixture({
+				manifest: { name: "@cldmv/outside", version: "1.0.0", exports: { ".": { types: target } } },
+				files: { "types/src/index.d.mts": "export declare const x: number;\n" }
+			});
+			const result = run(dir, "types", "build", "--no-headers");
+			expect(result.status, target).toBe(1);
+			expect(result.stdout).toContain(`"${target}" points outside the repository`);
+		}
+	});
+
+	it("never picks a source folder outside the repository from a dev-condition target", () => {
+		const parent = mkdtempSync(path.join(scratch, "parent-"));
+		put(parent, "outside/lib/index.d.mts", "export declare const x: number;\n");
+		put(parent, "outside/lib/other.d.mts", "export declare const other: number;\n");
+		for (const hint of ["../outside/lib/index.d.mts", "/abs/lib/index.d.mts"]) {
+			const dir = path.join(parent, `repo-${hint.startsWith("/") ? "abs" : "rel"}`);
+			mkdirSync(dir);
+			put(dir, "package.json", {
+				name: "@cldmv/x",
+				version: "1.0.0",
+				exports: { ".": { "x-dev": { types: hint }, types: "./types/stub/index.d.mts" } }
+			});
+			put(dir, "LICENSE", LICENSE_TEXT);
+			put(dir, "packaging/x-types/package.json", { name: "@cldmv/x-types" });
+			put(dir, "types/src/index.d.mts", "export declare const x: number;\n");
+			const result = run(dir, "types", "build", "--no-headers");
+			expect(result.status, hint).toBe(0);
+			expect(readdirSync(path.join(dir, "dist-packages/x-types")).sort()).toEqual(["LICENSE", "README.md", "index.d.mts", "package.json"]);
+		}
+	});
+});
+
+describe("types build: imports and packages the declarations use", () => {
+	it("carries an imports entry that points straight at a declaration file, without a types key", () => {
+		const dir = plainRepo({
+			fixture: { tools: true },
+			files: {
+				"types/src/options.d.mts": 'export type Options = import("#opts").Options;\n',
+				"typings/opts.d.mts": "export interface Options {\n\tcwd?: string;\n}\n"
+			}
+		});
+		const manifest = readJson(dir, "package.json");
+		manifest.imports = { "#opts": "./typings/opts.d.mts" };
+		put(dir, "package.json", manifest);
+		expect(run(dir, "types", "build", "--no-headers").status).toBe(0);
+		const carved = readJson(dir, "dist-packages/lib-process-types/package.json");
+		expect(carved.imports).toEqual({ "#opts": "./typings/opts.d.mts" });
+		expect(existsSync(path.join(dir, "dist-packages/lib-process-types/typings/opts.d.mts"))).toBe(true);
+		const result = run(dir, "types", "check");
+		expect(result.status, result.stdout).toBe(0);
+	});
+
+	it("makes a package the declarations import a peer, with the root's range, and fails when the root does not depend on it", () => {
+		const files = {
+			"types/src/options.d.mts":
+				'import type { Color } from "fake-color";\nimport type { Stats } from "node:fs";\nexport interface Options {\n\tcolor?: Color;\n\tstats?: Stats;\n}\n'
+		};
+		const missing = plainRepo({ files });
+		const failed = run(missing, "types", "build", "--no-headers");
+		expect(failed.status).toBe(1);
+		expect(failed.stdout).toContain(
+			'options.d.mts imports "fake-color", which @cldmv/lib-process does not list in dependencies or peerDependencies'
+		);
+
+		const dir = plainRepo({
+			fixture: { tools: true },
+			files: {
+				...files,
+				"node_modules/fake-color/package.json": { name: "fake-color", version: "2.1.0", types: "index.d.ts" },
+				"node_modules/fake-color/index.d.ts": "export type Color = string;\n"
+			}
+		});
+		const manifest = readJson(dir, "package.json");
+		manifest.dependencies = { "fake-color": "^2.1.0" };
+		put(dir, "package.json", manifest);
+		expect(run(dir, "types", "build", "--no-headers").status).toBe(0);
+		const carved = readJson(dir, "dist-packages/lib-process-types/package.json");
+		expect(carved.peerDependencies).toEqual({ "@cldmv/lib-process": "^1.0.0", "fake-color": "^2.1.0" });
+		expect(carved.peerDependenciesMeta).toEqual({ "@cldmv/lib-process": { optional: true } });
+		const result = run(dir, "types", "check");
+		expect(result.status, result.stdout).toBe(0);
+
+		delete carved.peerDependencies["fake-color"];
+		put(dir, "dist-packages/lib-process-types/package.json", carved);
+		const stale = run(dir, "types", "check");
+		expect(stale.status).toBe(1);
+		expect(stale.stdout).toContain(
+			'imports "fake-color", which dist-packages/lib-process-types/package.json does not list in peerDependencies'
+		);
 	});
 });
 
@@ -728,6 +847,44 @@ describe("types check: tsc consumer check", () => {
 		const result = run(dir, "types", "check");
 		expect(result.status).toBe(1);
 		expect(result.stdout).toContain("skipped  tsc: fix the problems above first");
+	});
+
+	it("fails when the root package's files would not publish the stubs", () => {
+		const dir = plainRepo({ fixture: { tools: true } });
+		const manifest = readJson(dir, "package.json");
+		manifest.files = ["dist/", "types/src/"];
+		put(dir, "package.json", manifest);
+		expect(run(dir, "types", "build", "--no-headers").status).toBe(0);
+		const result = run(dir, "types", "check");
+		expect(result.status).toBe(1);
+		expect(result.stdout).toContain('the root package would not publish types/stub/index.d.mts; add types/stub/ to "files"');
+	});
+
+	it("type-checks a CommonJS consumer when a require types leaf exists (gh-broker)", () => {
+		const dir = brokerRepo({ fixture: { tools: true } });
+		expect(run(dir, "types", "build", "--no-headers").status).toBe(0);
+		const result = run(dir, "types", "check");
+		expect(result.status, result.stdout).toBe(0);
+		expect(result.stdout).toContain("ESM and CommonJS consumers");
+	});
+
+	it("runs a check per extra condition on a types leaf", () => {
+		const dir = plainRepo({
+			fixture: { tools: true },
+			files: { "types/src/deno.d.mts": "export declare function spawn(command: string): Promise<number>;\n" }
+		});
+		const manifest = readJson(dir, "package.json");
+		manifest.exports["."] = {
+			"lib-process-dev": manifest.exports["."]["lib-process-dev"],
+			deno: { types: "./types/stub/deno.d.mts" },
+			types: "./types/stub/index.d.mts",
+			import: "./dist/index.mjs"
+		};
+		put(dir, "package.json", manifest);
+		expect(run(dir, "types", "build", "--no-headers").status, "build").toBe(0);
+		const result = run(dir, "types", "check");
+		expect(result.status, result.stdout).toBe(0);
+		expect(result.stdout).toContain('ok       tsc nodenext with the "deno" condition');
 	});
 });
 

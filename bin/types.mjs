@@ -32,12 +32,12 @@ import {
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
-	rmdirSync,
 	rmSync,
 	statSync,
 	symlinkSync,
 	writeFileSync
 } from "node:fs";
+import { builtinModules } from "node:module";
 import os from "node:os";
 import path from "node:path";
 
@@ -195,16 +195,17 @@ const locate = (field, key, conditions) =>
  * @param {string[]} conditions - Condition keys so far.
  * @param {boolean} typed - Whether a `types` key has been passed.
  * @param {(conditions: string[], target: string) => void} found - Called for each types target.
+ * @param {boolean} [declarations] - Also count a declaration-file target outside a `types` key (used for `imports`).
  * @returns {void}
  */
-function walkTypes(node, conditions, typed, found) {
+function walkTypes(node, conditions, typed, found, declarations = false) {
 	if (typeof node === "string") {
-		if (typed) found(conditions, node);
+		if (typed || (declarations && DECLARATION.test(node))) found(conditions, node);
 	} else if (Array.isArray(node)) {
-		for (const item of node) walkTypes(item, conditions, typed, found);
+		for (const item of node) walkTypes(item, conditions, typed, found, declarations);
 	} else if (node && typeof node === "object") {
 		for (const [key, value] of Object.entries(node)) {
-			if (!isDevCondition(key)) walkTypes(value, [...conditions, key], typed || key === "types", found);
+			if (!isDevCondition(key)) walkTypes(value, [...conditions, key], typed || key === "types", found, declarations);
 		}
 	}
 }
@@ -215,12 +216,13 @@ function walkTypes(node, conditions, typed, found) {
  * @param {unknown} node - A target string, conditions object, array or null.
  * @param {boolean} typed - Whether a `types` key has been passed.
  * @param {(target: string) => string} map - Rewrites a target.
+ * @param {boolean} [declarations] - Also count a declaration-file target outside a `types` key (used for `imports`).
  * @returns {unknown} The mirrored value, or undefined when it holds no types target.
  */
-function mirrorTypes(node, typed, map) {
-	if (typeof node === "string") return typed ? map(node) : undefined;
+function mirrorTypes(node, typed, map, declarations = false) {
+	if (typeof node === "string") return typed || (declarations && DECLARATION.test(node)) ? map(node) : undefined;
 	if (Array.isArray(node)) {
-		const items = node.map((item) => mirrorTypes(item, typed, map)).filter((item) => item !== undefined);
+		const items = node.map((item) => mirrorTypes(item, typed, map, declarations)).filter((item) => item !== undefined);
 		return items.length === 0 ? undefined : items.length === 1 ? items[0] : items;
 	}
 	if (node && typeof node === "object") {
@@ -228,7 +230,7 @@ function mirrorTypes(node, typed, map) {
 		const out = {};
 		for (const [key, value] of Object.entries(node)) {
 			if (isDevCondition(key)) continue;
-			const mirrored = mirrorTypes(value, typed || key === "types", map);
+			const mirrored = mirrorTypes(value, typed || key === "types", map, declarations);
 			if (mirrored !== undefined) out[key] = mirrored;
 		}
 		return Object.keys(out).length === 0 ? undefined : out;
@@ -338,7 +340,43 @@ function specifiersOf(text) {
  * @param {string} text - Declaration text.
  * @returns {boolean} True when it has one.
  */
-const hasDefaultExport = (text) => /\bexport\s+default\b|\bas\s+default\b/.test(stripComments(text));
+const hasDefaultExport = (text) => {
+	const code = stripComments(text);
+	if (/\bexport\s+default\b|\bas\s+default\b/.test(code)) return true;
+	// `export { default } from "./x.mjs"`, the shape tsc writes for a re-exported default. `default as name` is not one.
+	for (const match of code.matchAll(/\bexport\s+(?:type\s+)?\{([^}]*)\}/g)) {
+		if (match[1].split(",").some((item) => /^(?:type\s+)?default$/.test(item.trim()))) return true;
+	}
+	return false;
+};
+
+/**
+ * The package a bare specifier names, or null for a Node built-in (those come from @types/node).
+ * @param {string} specifier - A bare import specifier.
+ * @returns {string | null} The package name.
+ */
+const packageOf = (specifier) => {
+	if (specifier.startsWith("node:") || builtinModules.includes(specifier.split("/")[0])) return null;
+	const parts = specifier.split("/");
+	return specifier.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0];
+};
+
+/**
+ * Whether a specifier is bare (a package name, not relative, absolute or `#...`).
+ * @param {string} specifier - An import specifier.
+ * @returns {boolean} True for a bare specifier.
+ */
+const isBare = (specifier) => !/^[./#]/.test(specifier) && (specifier.startsWith("node:") || !/^[A-Za-z][\w+.-]*:/.test(specifier));
+
+/**
+ * Whether a repository-relative target points outside the repository.
+ * @param {string} target - A package.json target.
+ * @returns {boolean} True for an absolute path or one that climbs out with `..`.
+ */
+const outsideRepo = (target) => {
+	const value = clean(target);
+	return value === ".." || value.startsWith("../") || path.posix.isAbsolute(value) || path.isAbsolute(value);
+};
 
 /**
  * The declaration files a relative specifier may resolve to, as TypeScript looks them up.
@@ -504,13 +542,15 @@ function pickSource(root, config, hints, stubbed) {
 	}
 	/** @type {string[]} */
 	const candidates = [];
-	for (const hint of hints) {
-		for (let dir = path.posix.dirname(clean(hint)); dir !== "." && dir !== ""; dir = path.posix.dirname(dir)) candidates.push(dir);
+	const inside = hints.filter((hint) => !outsideRepo(hint));
+	for (const hint of inside) {
+		for (let dir = path.posix.dirname(clean(hint)); dir !== "." && dir !== "" && dir !== "/"; dir = path.posix.dirname(dir))
+			candidates.push(dir);
 	}
 	candidates.push(...DEFAULT_SOURCES);
 	for (const candidate of [...new Set(candidates)]) {
 		if (within(candidate, STUB_DIR) || !isDir(candidate)) continue;
-		if (!hints.every((hint) => within(clean(hint), candidate))) continue;
+		if (!inside.every((hint) => within(clean(hint), candidate))) continue;
 		if (stubbed.every((relative) => existsSync(path.join(root, candidate, relative)))) return { source: candidate };
 	}
 	return {
@@ -576,8 +616,13 @@ function loadContext(root) {
 	const importLeaves = [];
 	const importsMap = manifest.imports && typeof manifest.imports === "object" ? manifest.imports : {};
 	for (const [key, value] of Object.entries(importsMap)) {
-		walkTypes(value, [], false, (conditions, target) =>
-			importLeaves.push({ location: locate("imports", key, conditions), subpath: key, conditions, target })
+		// An imports entry that points straight at a declaration file is type-only even without a `types` key.
+		walkTypes(
+			value,
+			[],
+			false,
+			(conditions, target) => importLeaves.push({ location: locate("imports", key, conditions), subpath: key, conditions, target }),
+			true
 		);
 	}
 	if (leaves.length === 0)
@@ -590,6 +635,7 @@ function loadContext(root) {
 	const stubbed = [];
 	for (const leaf of leaves) {
 		if (subpathsWithStar(leaf.subpath)) problem("types", leaf.location, `subpath patterns with "*" are not supported by the carve`);
+		else if (outsideRepo(leaf.target)) problem("types", leaf.location, `"${leaf.target}" points outside the repository`);
 		else if (!DECLARATION.test(leaf.target))
 			problem("types", leaf.location, `"${leaf.target}" is not a declaration file (.d.ts, .d.mts or .d.cts)`);
 		else if (leaf.target.startsWith(STUB_PREFIX)) stubbed.push(leaf.target.slice(STUB_PREFIX.length));
@@ -717,13 +763,15 @@ function planCarve(ctx) {
 			queue.push(carved);
 		}
 	};
+	/** @type {Map<string, string>} package name -> first carved file that imports it */
+	const bare = new Map();
 	while (queue.length > 0) {
 		const carved = /** @type {string} */ (queue.shift());
 		const absolute = /** @type {string} */ (files.get(carved));
 		for (const specifier of specifiersOf(readFileSync(absolute, "utf8"))) {
 			if (specifier.startsWith("#")) {
 				const match = matchImport(ctx.importsMap, specifier);
-				const mirrored = match ? mirrorTypes(ctx.importsMap[match.key], false, (target) => `./${carvedPath(target)}`) : undefined;
+				const mirrored = match ? mirrorTypes(ctx.importsMap[match.key], false, (target) => `./${carvedPath(target)}`, true) : undefined;
 				if (!match || mirrored === undefined) {
 					warnings.push({
 						area: "imports",
@@ -759,6 +807,9 @@ function planCarve(ctx) {
 						problems.push({ area: "imports", name: leaf.location, level: "problem", message: `"${leaf.target}" does not exist` });
 					} else addFile(carvedPath(target), path.join(root, target));
 				}
+			} else if (isBare(specifier)) {
+				const name = packageOf(specifier);
+				if (name !== null && name !== rootName && name !== typesName && !bare.has(name)) bare.set(name, carved);
 			} else if (specifier.startsWith(".") && !within(posix(path.relative(root, absolute)), source)) {
 				// A file copied from outside `source` (through imports) brings the files it references along.
 				for (const candidate of declarationCandidates(path.join(path.dirname(absolute), specifier))) {
@@ -814,6 +865,23 @@ function planCarve(ctx) {
 	if (range !== null) {
 		packageJson.peerDependencies = { [rootName]: range };
 		packageJson.peerDependenciesMeta = { [rootName]: { optional: true } };
+	}
+	// Packages the declarations import become peers, with the root's own range, so a strict (pnpm) install can resolve them from the
+	// types package. They are not optional: a consumer of the types package needs them to type-check.
+	for (const [name, carved] of [...bare].sort(([a], [b]) => a.localeCompare(b))) {
+		const declared = [manifest.dependencies, manifest.peerDependencies, manifest.optionalDependencies]
+			.map((field) => (field && typeof field === "object" ? field[name] : undefined))
+			.find((value) => typeof value === "string");
+		if (declared === undefined) {
+			problems.push({
+				area: "dependencies",
+				name,
+				level: "problem",
+				message: `${carved} imports "${name}", which ${rootName} does not list in dependencies or peerDependencies, so a consumer would not have it`
+			});
+			continue;
+		}
+		packageJson.peerDependencies = { ...(packageJson.peerDependencies ?? {}), [name]: declared };
 	}
 
 	const readmeFile = path.join(root, ctx.packagingRel, "README.md");
@@ -937,7 +1005,7 @@ function plainTarget(node) {
 function check(ctx, options) {
 	const results = [...ctx.results];
 	const problem = (area, name, message) => results.push({ area, name, level: "problem", message });
-	const { root, typesName, outRel } = ctx;
+	const { root, rootName, typesName, outRel } = ctx;
 	const outDir = path.join(root, outRel);
 
 	// The opt-out is stated on every run, before anything else can fail.
@@ -1024,6 +1092,15 @@ function check(ctx, options) {
 					const resolved = match.star === null ? target : target.replace(/\*/g, match.star);
 					if (!inCarved(resolved)) problem("imports", `${outRel}/${relative}`, `"${specifier}" maps to ${resolved}, which does not exist`);
 				}
+			} else if (isBare(specifier)) {
+				const name = packageOf(specifier);
+				const peers = carvedManifest.peerDependencies ?? {};
+				if (name !== null && name !== rootName && name !== typesName && !Object.hasOwn(peers, name))
+					problem(
+						"dependencies",
+						`${outRel}/${relative}`,
+						`imports "${name}", which ${outRel}/package.json does not list in peerDependencies; rebuild`
+					);
 			} else if (specifier.startsWith("./") || specifier.startsWith("../")) {
 				const candidates = declarationCandidates(path.resolve(path.dirname(absolute), specifier));
 				const hit = candidates.find((candidate) => candidate.startsWith(`${outDir}${path.sep}`) && existsSync(candidate));
@@ -1049,7 +1126,7 @@ function check(ctx, options) {
 
 	if (tscReason === null && !(configTsc.enabled === false)) {
 		if (failedSoFar) results.push({ area: "tsc", name: "tsc", level: "skipped", message: "fix the problems above first" });
-		else results.push(...consumerCheck(ctx, typedSubpaths));
+		else results.push(...consumerCheck(ctx, typedSubpaths, carvedManifest));
 	}
 	return { results, ok: !results.some((result) => result.level === "problem") };
 }
@@ -1078,13 +1155,48 @@ function consumerSource(rootName, subpaths) {
 }
 
 /**
+ * Runs npm with the given arguments: the npm that started this process when there is one, otherwise `npm` from PATH.
+ * @param {string[]} args - npm arguments.
+ * @param {string} cwd - Working directory.
+ * @returns {import("node:child_process").SpawnSyncReturns<string>} The result.
+ */
+function runNpm(args, cwd) {
+	const execpath = process.env.npm_execpath;
+	if (execpath && /npm-cli\.c?js$/.test(execpath)) return spawnSync(process.execPath, [execpath, ...args], { cwd, encoding: "utf8" });
+	return spawnSync("npm", args, { cwd, encoding: "utf8", shell: process.platform === "win32" });
+}
+
+/**
+ * The files `npm pack` would publish for the root package, without running any scripts.
+ * @param {string} root - Repository root.
+ * @returns {{ files: string[] } | { error: string }} Repository-relative paths, or why they could not be listed.
+ */
+function publishedFiles(root) {
+	const result = runNpm(["pack", "--dry-run", "--json", "--ignore-scripts"], root);
+	if (result.status !== 0) return { error: `${result.stderr ?? ""}${result.error?.message ?? ""}`.trim().split("\n").slice(-5).join("\n") };
+	try {
+		const parsed = JSON.parse(result.stdout);
+		const entry = Array.isArray(parsed) ? parsed[0] : parsed;
+		return { files: entry.files.map((/** @type {{ path: string }} */ file) => file.path.replace(/\\/g, "/")) };
+	} catch (error) {
+		return { error: `could not read npm pack --json output: ${/** @type {Error} */ (error).message}` };
+	}
+}
+
+/** Conditions every consumer run already covers; any other condition on a types leaf gets a run of its own. */
+const COVERED_CONDITIONS = new Set(["types", "import", "require", "default", "node", "browser", "module-sync"]);
+
+/**
  * Type-checks a generated consumer against the root package (through its stubs) and the carved package, installed side by side in a
- * temporary project under the repository's `tmp/`, with the repository's own typescript.
+ * temporary project outside the repository, with the repository's own typescript. The root package is installed as the files
+ * `npm pack` would publish, and the carved package's peers are linked in from the repository's node_modules, so a stub left out of
+ * `files` or a package the declarations import without declaring it fails the check.
  * @param {Record<string, any>} ctx - From loadContext.
  * @param {Map<string, boolean>} subpaths - Typed subpaths and whether each has a default export.
- * @returns {Result[]} One result per tsc run, or a problem when typescript is missing.
+ * @param {Record<string, any>} carvedManifest - The carved package's package.json.
+ * @returns {Result[]} One result per tsc run, or the problems that kept it from running.
  */
-function consumerCheck(ctx, subpaths) {
+function consumerCheck(ctx, subpaths, carvedManifest) {
 	const { root, rootName, typesName } = ctx;
 	const tsPackage = readJson(path.join(root, "node_modules", "typescript", "package.json"), "node_modules/typescript/package.json");
 	const tscBin = tsPackage?.bin?.tsc;
@@ -1098,37 +1210,82 @@ function consumerCheck(ctx, subpaths) {
 					'the consumer check needs the repository\'s own typescript (node_modules/typescript); install it (npm install -D typescript) or opt out with a reason: --no-tsc --reason "<text>"'
 			}
 		];
+	const packed = publishedFiles(root);
+	if ("error" in packed)
+		return [
+			{ area: "tsc", name: "npm pack", level: "problem", message: `could not list the files the root package publishes:\n${packed.error}` }
+		];
+	const published = new Set(packed.files);
+	const unpublished = ctx.leaves
+		.filter((/** @type {Leaf} */ leaf) => leaf.target.startsWith(STUB_PREFIX) && !published.has(clean(leaf.target)))
+		.map((/** @type {Leaf} */ leaf) => clean(leaf.target));
+	if (unpublished.length > 0)
+		return [
+			{
+				area: "files",
+				name: "package.json",
+				level: "problem",
+				message: `the root package would not publish ${[...new Set(unpublished)].join(", ")}; add ${STUB_DIR}/ to "files"`
+			}
+		];
+
 	const hasNodeTypes = existsSync(path.join(root, "node_modules", "@types", "node", "package.json"));
 	const browser = ctx.leaves.some((/** @type {Leaf} */ leaf) => leaf.conditions.includes("browser"));
-	const tmpBase = path.join(root, "tmp");
-	const madeTmp = !existsSync(tmpBase);
-	let dir;
-	try {
-		mkdirSync(tmpBase, { recursive: true });
-		dir = mkdtempSync(path.join(tmpBase, "cldmv-configs-types-"));
-	} catch {
-		dir = mkdtempSync(path.join(os.tmpdir(), "cldmv-configs-types-"));
-	}
-	const coreLink = path.join(dir, "node_modules", ...rootName.split("/"));
-	const typesCopy = path.join(dir, "node_modules", ...typesName.split("/"));
+	// CommonJS consumers exist when the package exports a `require` entry anywhere, or ships .d.cts declarations.
+	const hasRequire = (/** @type {unknown} */ node) =>
+		Array.isArray(node)
+			? node.some(hasRequire)
+			: !!node &&
+				typeof node === "object" &&
+				Object.entries(node).some(([key, value]) => !isDevCondition(key) && (key === "require" || hasRequire(value)));
+	const cjs = hasRequire(ctx.manifest.exports) || ctx.leaves.some((/** @type {Leaf} */ leaf) => leaf.target.endsWith(".d.cts"));
+	const extraConditions = [
+		...new Set(ctx.leaves.flatMap((/** @type {Leaf} */ leaf) => leaf.conditions.filter((c) => !COVERED_CONDITIONS.has(c))))
+	].sort();
+	// Outside the repository, so nothing resolves through the repository's own node_modules.
+	const dir = mkdtempSync(path.join(os.tmpdir(), "cldmv-configs-types-"));
+	const modules = path.join(dir, "node_modules");
+	const corePath = path.join(modules, ...rootName.split("/"));
+	const typesCopy = path.join(modules, ...typesName.split("/"));
+	/** @type {string[]} */
+	const links = [];
 	/** @type {Result[]} */
 	const results = [];
 	try {
-		mkdirSync(path.dirname(coreLink), { recursive: true });
 		// Its own package.json keeps the temporary project from resolving the root package by self-reference.
 		writeFileSync(
 			path.join(dir, "package.json"),
 			`${JSON.stringify({ name: "cldmv-configs-types-consumer", private: true, type: "module" })}\n`
 		);
-		symlinkSync(root, coreLink, "junction");
+		for (const file of published) {
+			const from = path.join(root, file);
+			if (!existsSync(from)) continue;
+			mkdirSync(path.dirname(path.join(corePath, file)), { recursive: true });
+			copyFileSync(from, path.join(corePath, file));
+		}
 		cpSync(path.join(root, ctx.outRel), typesCopy, { recursive: true });
-		writeFileSync(path.join(dir, "consumer.mts"), consumerSource(rootName, subpaths));
+		const peers = Object.keys(carvedManifest.peerDependencies ?? {}).filter((name) => name !== rootName);
+		if (hasNodeTypes) peers.push("@types/node");
+		for (const name of peers) {
+			const from = path.join(root, "node_modules", ...name.split("/"));
+			const to = path.join(modules, ...name.split("/"));
+			if (!existsSync(from) || existsSync(to)) continue;
+			mkdirSync(path.dirname(to), { recursive: true });
+			symlinkSync(from, to, "junction");
+			links.push(to);
+		}
+		const consumer = consumerSource(rootName, subpaths);
+		writeFileSync(path.join(dir, "consumer.mts"), consumer);
+		if (cjs) writeFileSync(path.join(dir, "consumer.cts"), consumer);
+		const nodeTypes = hasNodeTypes ? ["node"] : [];
+		const withNode = hasNodeTypes ? " with @types/node" : " (no @types/node installed)";
 		const runs = [
 			{
-				label: `nodenext${hasNodeTypes ? " with @types/node" : " (no @types/node installed)"}`,
+				label: `nodenext${withNode}${cjs ? ", ESM and CommonJS consumers" : ""}`,
 				module: "nodenext",
 				moduleResolution: "nodenext",
-				types: hasNodeTypes ? ["node"] : []
+				types: nodeTypes,
+				cjs
 			},
 			// A package that declares a browser condition promises declarations that work without Node's globals, so its bundler run
 			// leaves @types/node out to prove it. Any other package is a Node package and gets @types/node in both runs.
@@ -1140,15 +1297,18 @@ function consumerCheck(ctx, subpaths) {
 						types: [],
 						conditions: ["browser"]
 					}
-				: {
-						label: `bundler${hasNodeTypes ? " with @types/node" : " (no @types/node installed)"}`,
-						module: "esnext",
-						moduleResolution: "bundler",
-						types: hasNodeTypes ? ["node"] : []
-					}
+				: { label: `bundler${withNode}`, module: "esnext", moduleResolution: "bundler", types: nodeTypes },
+			...extraConditions.map((condition) => ({
+				label: `nodenext with the "${condition}" condition`,
+				module: "nodenext",
+				moduleResolution: "nodenext",
+				types: nodeTypes,
+				conditions: [condition],
+				cjs
+			}))
 		];
-		for (const run of runs) {
-			const tsconfig = `tsconfig.${run.moduleResolution}.json`;
+		runs.forEach((run, index) => {
+			const tsconfig = `tsconfig.${index}.json`;
 			const compilerOptions = {
 				module: run.module,
 				moduleResolution: run.moduleResolution,
@@ -1156,18 +1316,15 @@ function consumerCheck(ctx, subpaths) {
 				strict: true,
 				noEmit: true,
 				skipLibCheck: false,
-				preserveSymlinks: true,
 				types: run.types,
 				...(run.conditions ? { customConditions: run.conditions } : {})
 			};
-			writeFileSync(path.join(dir, tsconfig), `${JSON.stringify({ compilerOptions, files: ["consumer.mts"] }, null, "\t")}\n`);
+			const files = run.cjs ? ["consumer.mts", "consumer.cts"] : ["consumer.mts"];
+			writeFileSync(path.join(dir, tsconfig), `${JSON.stringify({ compilerOptions, files }, null, "\t")}\n`);
 			const result = spawnSync(
 				process.execPath,
 				[path.join(root, "node_modules", "typescript", tscBin), "-p", tsconfig, "--pretty", "false"],
-				{
-					cwd: dir,
-					encoding: "utf8"
-				}
+				{ cwd: dir, encoding: "utf8" }
 			);
 			if (result.status === 0)
 				results.push({
@@ -1186,22 +1343,32 @@ function consumerCheck(ctx, subpaths) {
 					.join("\n");
 				results.push({ area: "tsc", name: `tsc ${run.label}`, level: "problem", message: `the consumer does not type-check:\n${output}` });
 			}
-		}
+		});
 	} finally {
-		// Remove the link to the repository on its own first, so removing the temporary project never reaches the repository.
-		try {
-			if (lstatSync(coreLink).isSymbolicLink()) rmSync(coreLink, { force: true });
-		} catch {
-			/* never created */
-		}
-		rmSync(dir, { recursive: true, force: true });
-		if (madeTmp) {
+		// Remove the links into the repository's node_modules on their own first, and only remove the temporary project when every one
+		// is gone, so the recursive delete can never reach the repository.
+		let linksGone = true;
+		for (const link of links) {
 			try {
-				rmdirSync(tmpBase);
+				rmSync(link, { force: true });
 			} catch {
-				/* not empty or not ours */
+				/* checked below */
+			}
+			try {
+				lstatSync(link);
+				linksGone = false;
+			} catch {
+				/* gone */
 			}
 		}
+		if (linksGone) rmSync(dir, { recursive: true, force: true });
+		else
+			results.push({
+				area: "tsc",
+				name: "cleanup",
+				level: "problem",
+				message: `could not remove the links in ${dir}; left it in place rather than delete through them`
+			});
 	}
 	return results;
 }
