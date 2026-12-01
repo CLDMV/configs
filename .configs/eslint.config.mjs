@@ -14,5 +14,6 @@
  */
 
 import base from "../eslint.config.mjs";
+import cldmv from "../eslint-plugin.mjs";
 
-export default [...base];
+export default [...base, cldmv.configs.recommended];

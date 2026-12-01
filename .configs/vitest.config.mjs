@@ -34,7 +34,7 @@ export default mergeConfig(
 				// The package ships config modules and data files only, so coverage
 				// has little of the package's own to measure. The suite validates the
 				// shipped files directly (parse, option names, exports, pack contents).
-				include: ["*.mjs"],
+				include: ["*.mjs", "eslint-rules/*.mjs"],
 				exclude: ["tests/**", ".configs/**", ".githooks/**"]
 			}
 		}
