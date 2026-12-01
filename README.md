@@ -17,6 +17,7 @@ Most of the configs are plain JSON (`fix-headers.json`, `prettier.json`) and one
 ### Latest: v1.6.0 (December 2026)
 
 - **Types packages** — `cldmv-configs types build` carves a repository's declarations into a separate `<pkg>-types` package that TypeScript users install as an optional peer, and leaves re-export stubs in `types/stub/`. `types check` proves a consumer resolves and type-checks through both. It type-checks against the files `npm pack` would publish, under `nodenext`, `bundler` and, where they apply, CommonJS, browser and extra conditions ([#64](https://github.com/CLDMV/configs/pull/64)).
+- **Test lint rule** — `@cldmv/configs/eslint-plugin.mjs` ships `cldmv/no-regex-in-tomatchobject`, which flags a regex inside `toMatchObject(...)`, which Vitest treats as matching anything, so the check never fails. One import (`cldmv.configs.recommended`) turns it on for test files, replacing the local copies in hoot and quack ([#68](https://github.com/CLDMV/configs/pull/68)).
 - [View full v1.6.0 Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.6.0.md)
 
 ### Recent Releases
