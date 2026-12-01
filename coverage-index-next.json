@@ -1,6 +1,6 @@
 {
 	"version": 1,
-	"commit": "bcd6dd6f37b63c4291597fcce9036cbb495b801d",
+	"commit": "c5970a7e688b09818591c999aabef18549209b94",
 	"files": {
 		"eslint.config.mjs": {
 			"withBrowserGlobals": [
