@@ -113,9 +113,11 @@
 		"@cldmv/jsonv": "^1.2.4",
 		"@cldmv/prettier-plugin-jsonv": "^1.2.4",
 		"@cldmv/vitest-runner": "^1.11.4",
+		"@types/node": "^26.6.11",
 		"@vitest/coverage-v8": "^5.0.5",
 		"eslint": "^10.14.0",
 		"prettier": "^3.9.9",
+		"typescript": "^6.0.3",
 		"vite": "^8.3.5",
 		"vitest": "^5.0.5"
 	},
