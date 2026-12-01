@@ -14,17 +14,17 @@ Most of the configs are plain JSON (`fix-headers.json`, `prettier.json`) and one
 
 ## ✨ What's New
 
-### Latest: v1.5.1 (November 2026)
+### Latest: v1.6.0 (December 2026)
 
-- **Dev tools bumped, headers restamped** — this repository's dev dependencies move to the latest CLDMV tools and every file header is restamped with `@cldmv/fix-headers` 2.6.1. The shared configs and the CLI are unchanged; the shipped files differ only in header comments. The `@cldmv/prettier-plugin-jsonv` peer range rises to `^1.2.4` ([#61](https://github.com/CLDMV/configs/pull/61)).
-- [View full v1.5.1 Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.5.1.md)
+- **Types packages** — `cldmv-configs types build` carves a repository's declarations into a separate `<pkg>-types` package that TypeScript users install as an optional peer, and leaves re-export stubs in `types/stub/`. `types check` proves a consumer resolves and type-checks through both. It type-checks against the files `npm pack` would publish, under `nodenext`, `bundler` and, where they apply, CommonJS, browser and extra conditions ([#64](https://github.com/CLDMV/configs/pull/64)).
+- [View full v1.6.0 Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.6.0.md)
 
 ### Recent Releases
 
+- **v1.5.1** (November 2026) — dev dependencies moved to the latest CLDMV tools and every header restamped with `@cldmv/fix-headers` 2.6.1; configs and CLI unchanged ([Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.5.1.md))
 - **v1.5.0** (November 2026) — Node-only ESLint base with opt-in `withBrowserGlobals()` and `withVitestGlobals()`, the dev floor in `devEngines`, and `@cldmv/eslint-plugin-jsonv` 2 ([Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.5.0.md))
 - **v1.4.0** (November 2026) — `devCondition()` in `vitest.config.mjs` for the `<pkg>-dev` export condition, plus dependency updates ([Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.4.0.md))
 - **v1.3.0** (October 2026) — four new shared configs (`prettier.json`, `prettierignore`, `eslint.config.mjs`, `vitest.config.mjs`), the `cldmv-configs` CLI with workspace support, and the ESLint plugins as dependencies ([Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.3.0.md))
-- **v1.2.5** (October 2026) — dev-tooling refresh only: `eslint` 10.12.0, the jsonv plugins and `@cldmv/vitest-runner` 1.5.2 in this repository's dev dependencies (#24, #25); `fix-headers.json` unchanged ([Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.2.5.md))
 
 📚 **For complete version history, see [docs/changelog/](https://github.com/CLDMV/configs/tree/master/docs/changelog/) and the [GitHub Releases](https://github.com/CLDMV/configs/releases).**
 
