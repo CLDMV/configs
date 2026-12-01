@@ -30,6 +30,8 @@
 	"files": [
 		"bin/",
 		"eslint.config.mjs",
+		"eslint-plugin.mjs",
+		"eslint-rules/",
 		"fix-headers.json",
 		"prettier.json",
 		"prettierignore",
@@ -58,6 +60,7 @@
 	],
 	"exports": {
 		"./eslint.config.mjs": "./eslint.config.mjs",
+		"./eslint-plugin.mjs": "./eslint-plugin.mjs",
 		"./fix-headers.json": "./fix-headers.json",
 		"./prettier.json": "./prettier.json",
 		"./prettierignore": "./prettierignore",

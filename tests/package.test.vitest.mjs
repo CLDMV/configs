@@ -30,6 +30,8 @@ const INTENDED_FILES = [
 	"README.md",
 	"bin/cldmv-configs.mjs",
 	"bin/types.mjs",
+	"eslint-plugin.mjs",
+	"eslint-rules/no-regex-in-tomatchobject.mjs",
 	"eslint.config.mjs",
 	"fix-headers.json",
 	"package.json",
@@ -89,6 +91,7 @@ describe("exports", () => {
 	it("exposes every shared config and package.json", () => {
 		expect(pkg.exports).toMatchObject({
 			"./eslint.config.mjs": "./eslint.config.mjs",
+			"./eslint-plugin.mjs": "./eslint-plugin.mjs",
 			"./prettierignore": "./prettierignore",
 			"./vitest.config.mjs": "./vitest.config.mjs",
 			"./fix-headers.json": "./fix-headers.json",

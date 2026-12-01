@@ -4,7 +4,7 @@
 
 A repository points its tool at the shared file and keeps only its own overrides locally. When a house setting changes, it changes here once, and every repository picks it up on its next update.
 
-Most of the configs are plain JSON (`fix-headers.json`, `prettier.json`) and one is a plain ignore list (`prettierignore`). Two are small ES modules, because ESLint and Vitest configs are code: `eslint.config.mjs` exports the flat config as an array and imports the ESLint plugins it needs, and `vitest.config.mjs` exports a plain settings object with no imports. The package therefore has real dependencies: the six ESLint plugin packages that `eslint.config.mjs` imports (`@eslint/js`, `@eslint/json`, `@eslint/markdown`, `@eslint/css`, `@cldmv/eslint-plugin-jsonv` and `globals`) are regular `dependencies`, and `eslint`, `vitest` and `@cldmv/prettier-plugin-jsonv` are optional peers that only matter to repositories using the matching config. It also ships a small command-line tool, `cldmv-configs`, that adopts the configs in a repository and detects drift (see [CLI](#cli)). It ships the config files, the CLI, this README, the license and `package.json`, and nothing else.
+Most of the configs are plain JSON (`fix-headers.json`, `prettier.json`) and one is a plain ignore list (`prettierignore`). Two are small ES modules, because ESLint and Vitest configs are code: `eslint.config.mjs` exports the flat config as an array and imports the ESLint plugins it needs, and `vitest.config.mjs` exports a plain settings object with no imports. A third module, `eslint-plugin.mjs`, is an ESLint plugin with the fleet's own test rules (see [Test rules](#test-rules-eslint-pluginmjs)). The package therefore has real dependencies: the six ESLint plugin packages that `eslint.config.mjs` imports (`@eslint/js`, `@eslint/json`, `@eslint/markdown`, `@eslint/css`, `@cldmv/eslint-plugin-jsonv` and `globals`) are regular `dependencies`, and `eslint`, `vitest` and `@cldmv/prettier-plugin-jsonv` are optional peers that only matter to repositories using the matching config. It also ships a small command-line tool, `cldmv-configs`, that adopts the configs in a repository and detects drift (see [CLI](#cli)). It ships the config files, the ESLint plugin and its rules, the CLI, this README, the license and `package.json`, and nothing else.
 
 [![npm version]][npm_version_url] [![npm downloads]][npm_downloads_url] [![Last commit]][last_commit_url] [![npm last update]][npm_last_update_url] [![coverage]][coverage_url]
 
@@ -33,7 +33,7 @@ Most of the configs are plain JSON (`fix-headers.json`, `prettier.json`) and one
 ## 🚀 Key Features
 
 - **One source of truth** — each house setting is defined once, here, instead of in a copy per repository.
-- **Plain files, almost no code** — JSON for fix-headers and Prettier, a plain list for the Prettier ignore, and two small modules for ESLint and Vitest. The ESLint plugins the base imports are the package's only dependencies; `eslint`, `vitest` and the jsonv Prettier plugin are optional peers.
+- **Plain files, almost no code** — JSON for fix-headers and Prettier, a plain list for the Prettier ignore, and small modules for ESLint (the base, and a plugin with the fleet's test rules) and Vitest. The ESLint plugins the base imports are the package's only dependencies; `eslint`, `vitest` and the jsonv Prettier plugin are optional peers.
 - **Two ways to consume it** — by package specifier through `package.json` `exports` (`@cldmv/configs/fix-headers.json`, `@cldmv/configs/prettier.json`, `@cldmv/configs/eslint.config.mjs`, ...), or by a raw GitHub URL pinned to a release tag.
 - **One command to adopt, one to audit** — `npx cldmv-configs init` creates the stubs and scripts, `check` reports drift for CI, `sync` refreshes the ignore list.
 - **Types packages** — `cldmv-configs types build` carves a repository's declarations into a separate `<pkg>-types` package with re-export stubs, and `types check` proves a consumer resolves and type-checks through both.
@@ -273,15 +273,16 @@ export default mergeConfig(
 
 ## 📋 Configs
 
-| File                                     | Tool                                                         | Specifier                          | What it sets                                                                                                                           |
-| ---------------------------------------- | ------------------------------------------------------------ | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| [`fix-headers.json`](fix-headers.json)   | [`@cldmv/fix-headers`](https://github.com/CLDMV/fix-headers) | `@cldmv/configs/fix-headers.json`  | CLDMV's standard file-header options: author and company identity, copyright range, and the created-date checks                        |
-| [`prettier.json`](prettier.json)         | [`prettier`](https://prettier.io)                            | `@cldmv/configs/prettier.json`     | CLDMV's house formatting: tabs, a 140-column width, preserved quote props and prose wrapping, and the jsonv plugin                     |
-| [`prettierignore`](prettierignore)       | [`prettier`](https://prettier.io)                            | `@cldmv/configs/prettierignore`    | The paths every repository keeps out of Prettier: dependencies, build output, scratch folders, lockfiles, minified files and YAML      |
-| [`eslint.config.mjs`](eslint.config.mjs) | [`eslint`](https://eslint.org)                               | `@cldmv/configs/eslint.config.mjs` | CLDMV's flat ESLint config as an array: JavaScript, JSON, jsonv, Markdown and CSS blocks, house `no-unused-vars` pattern, Node globals |
-| [`vitest.config.mjs`](vitest.config.mjs) | [`vitest`](https://vitest.dev)                               | `@cldmv/configs/vitest.config.mjs` | CLDMV's base Vitest settings as a plain object: test file pattern, node environment, v8 coverage and its reporters                     |
+| File                                     | Tool                                                         | Specifier                          | What it sets                                                                                                                                    |
+| ---------------------------------------- | ------------------------------------------------------------ | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`fix-headers.json`](fix-headers.json)   | [`@cldmv/fix-headers`](https://github.com/CLDMV/fix-headers) | `@cldmv/configs/fix-headers.json`  | CLDMV's standard file-header options: author and company identity, copyright range, and the created-date checks                                 |
+| [`prettier.json`](prettier.json)         | [`prettier`](https://prettier.io)                            | `@cldmv/configs/prettier.json`     | CLDMV's house formatting: tabs, a 140-column width, preserved quote props and prose wrapping, and the jsonv plugin                              |
+| [`prettierignore`](prettierignore)       | [`prettier`](https://prettier.io)                            | `@cldmv/configs/prettierignore`    | The paths every repository keeps out of Prettier: dependencies, build output, scratch folders, lockfiles, minified files and YAML               |
+| [`eslint.config.mjs`](eslint.config.mjs) | [`eslint`](https://eslint.org)                               | `@cldmv/configs/eslint.config.mjs` | CLDMV's flat ESLint config as an array: JavaScript, JSON, jsonv, Markdown and CSS blocks, house `no-unused-vars` pattern, Node globals          |
+| [`eslint-plugin.mjs`](eslint-plugin.mjs) | [`eslint`](https://eslint.org)                               | `@cldmv/configs/eslint-plugin.mjs` | CLDMV's ESLint plugin: the `cldmv/` test rules and a `configs.recommended` block for test files; see [Test rules](#test-rules-eslint-pluginmjs) |
+| [`vitest.config.mjs`](vitest.config.mjs) | [`vitest`](https://vitest.dev)                               | `@cldmv/configs/vitest.config.mjs` | CLDMV's base Vitest settings as a plain object: test file pattern, node environment, v8 coverage and its reporters                              |
 
-Each file is exposed through `package.json` `exports`, so it resolves by its specifier from any project that installs the package, and is also reachable by URL straight from this repository. The two `.mjs` files are ES modules and `eslint.config.mjs` imports the ESLint plugins from the package's dependencies, so use them through the installed package; the raw-URL form only suits the plain-data files.
+Each file is exposed through `package.json` `exports`, so it resolves by its specifier from any project that installs the package, and is also reachable by URL straight from this repository. The `.mjs` files are ES modules and `eslint.config.mjs` imports the ESLint plugins from the package's dependencies, so use them through the installed package; the raw-URL form only suits the plain-data files.
 
 ---
 
@@ -486,6 +487,27 @@ export default [...base, withBrowserGlobals(["src/browser/**/*.mjs"]), withVites
 ```
 
 Without `withVitestGlobals()`, tests import what they use: `import { describe, it, expect } from "vitest";`.
+
+### Test rules (`eslint-plugin.mjs`)
+
+`@cldmv/configs/eslint-plugin.mjs` is an ESLint plugin with the fleet's own rules, under the `cldmv/` prefix. Its `configs.recommended` block turns them all on for test files (`tests/**/*.{js,mjs,cjs}` and `**/*.test.vitest.mjs`):
+
+```js
+import base from "@cldmv/configs/eslint.config.mjs";
+import cldmv from "@cldmv/configs/eslint-plugin.mjs";
+
+export default [...base, cldmv.configs.recommended];
+```
+
+For tests elsewhere, replace the block's `files`: `{ ...cldmv.configs.recommended, files: ["spec/**/*.mjs"] }`.
+
+| Rule                              | What it reports                                                                                                                                                                                            |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cldmv/no-regex-in-tomatchobject` | A RegExp in the expected value of `toMatchObject`. Vitest treats it as matching anything, so `toMatchObject({ message: /x/ })` can never fail. Use `expect.stringMatching(/x/)`, which compares correctly. |
+
+`no-regex-in-tomatchobject` walks only the literal passed to `toMatchObject` (property values, array elements, object and array spreads) and stops at nested calls, so `expect.stringMatching`, `objectContaining` and `arrayContaining` are never flagged. It reports a regex literal, `RegExp()` and `new RegExp()` (also through `globalThis`), a regex in a ternary, a `??` / `||` / `&&` operand, the last item of a sequence, the right side of an assignment or an `await`, and a `const` initialised with one of those. It can't see a regex held in a `let`, a parameter, an import or an object member, or an expected value that isn't a literal; the [rule file](eslint-rules/no-regex-in-tomatchobject.mjs) lists every blind spot.
+
+A repository that carries its own copy of the rule (`.configs/eslint-rules/no-regex-in-tomatchobject.mjs`, registered as `local/no-regex-in-tomatchobject`) deletes the copy and its block, and spreads `cldmv.configs.recommended` instead.
 
 ---
 
