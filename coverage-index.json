@@ -1,7 +1,22 @@
 {
 	"version": 1,
-	"commit": "edf93e8cea4a0377466a2d7a38fbf51ce250a4e3",
+	"commit": "7c9819770a59767560768063abc7b2b9a1e693c5",
 	"files": {
+		"eslint-plugin.mjs": {},
+		"eslint-rules/no-regex-in-tomatchobject.mjs": {
+			"(anonymous_0)": [
+				"tests/eslint-plugin.test.vitest.mjs"
+			],
+			"create": [
+				"tests/eslint-plugin.test.vitest.mjs"
+			],
+			"(anonymous_2)": [
+				"tests/eslint-plugin.test.vitest.mjs"
+			],
+			"CallExpression": [
+				"tests/eslint-plugin.test.vitest.mjs"
+			]
+		},
 		"eslint.config.mjs": {
 			"withBrowserGlobals": [
 				"tests/eslint.test.vitest.mjs"
