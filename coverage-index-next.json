@@ -1,6 +1,6 @@
 {
 	"version": 1,
-	"commit": "dc4fb1b543c150fcaf1f35a1debdeff5c9fe378a",
+	"commit": "995527b57d6a016285ae4723c9a0e8aac50014f7",
 	"files": {
 		"eslint-plugin.mjs": {},
 		"eslint-rules/no-regex-in-tomatchobject.mjs": {
