@@ -14,18 +14,17 @@ Most of the configs are plain JSON (`fix-headers.json`, `prettier.json`) and one
 
 ## ✨ What's New
 
-### Latest: v1.6.0 (December 2026)
+### Latest: v1.7.0 (December 2026)
 
-- **Types packages** — `cldmv-configs types build` carves a repository's declarations into a separate `<pkg>-types` package that TypeScript users install as an optional peer, and leaves re-export stubs in `types/stub/`. `types check` proves a consumer resolves and type-checks through both. It type-checks against the files `npm pack` would publish, under `nodenext`, `bundler` and, where they apply, CommonJS, browser and extra conditions ([#64](https://github.com/CLDMV/configs/pull/64)).
-- **Test lint rule** — `@cldmv/configs/eslint-plugin.mjs` ships `cldmv/no-regex-in-tomatchobject`, which flags a regex inside `toMatchObject(...)`, which Vitest treats as matching anything, so the check never fails. One import (`cldmv.configs.recommended`) turns it on for test files, replacing the local copies in hoot and quack ([#68](https://github.com/CLDMV/configs/pull/68)).
-- [View full v1.6.0 Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.6.0.md)
+- **Test against `dist/`** — `devCondition()` applies no condition when `CLDMV_TEST_TARGET` is `dist`, so a repository can run its suite against the built package, the way a consumer gets it, without touching its vitest config. Any other value, or none, keeps the `<pkg>-dev` behavior ([#73](https://github.com/CLDMV/configs/pull/73)).
+- [View full v1.7.0 Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.7.0.md)
 
 ### Recent Releases
 
+- **v1.6.0** (December 2026) — `cldmv-configs types build` and `types check` for separate `<pkg>-types` packages, plus the `cldmv/no-regex-in-tomatchobject` test lint rule ([Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.6.0.md))
 - **v1.5.1** (November 2026) — dev dependencies moved to the latest CLDMV tools and every header restamped with `@cldmv/fix-headers` 2.6.1; configs and CLI unchanged ([Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.5.1.md))
 - **v1.5.0** (November 2026) — Node-only ESLint base with opt-in `withBrowserGlobals()` and `withVitestGlobals()`, the dev floor in `devEngines`, and `@cldmv/eslint-plugin-jsonv` 2 ([Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.5.0.md))
 - **v1.4.0** (November 2026) — `devCondition()` in `vitest.config.mjs` for the `<pkg>-dev` export condition, plus dependency updates ([Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.4.0.md))
-- **v1.3.0** (October 2026) — four new shared configs (`prettier.json`, `prettierignore`, `eslint.config.mjs`, `vitest.config.mjs`), the `cldmv-configs` CLI with workspace support, and the ESLint plugins as dependencies ([Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.3.0.md))
 
 📚 **For complete version history, see [docs/changelog/](https://github.com/CLDMV/configs/tree/master/docs/changelog/) and the [GitHub Releases](https://github.com/CLDMV/configs/releases).**
 
