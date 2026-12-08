@@ -577,6 +577,8 @@ devCondition({ root: new URL("..", import.meta.url) });
 
 The argument is the condition name (`devCondition("wisp-dev")`), or `{ name, root }`. With no name, it is read from `<root>/package.json` (`root` defaults to the current directory, and may be a path or a file URL): the one condition ending in `-dev` on the `.` export, otherwise the unscoped package name plus `-dev`. Several `-dev` conditions, or no condition and no name, throw instead of guessing.
 
+Set `CLDMV_TEST_TARGET=dist` to run a repository's tests against its built `dist/` with `src/` hidden, the way a consumer gets the package. `devCondition()` then adds none of the three settings and returns an empty config, so the package resolves through its normal `exports`. Any other value, or none, keeps the behavior above.
+
 ---
 
 ## 🧩 Types packages

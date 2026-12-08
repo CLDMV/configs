@@ -52,15 +52,19 @@ function conditionFromPackage(root) {
  * through `test.execArgv`, so Node's own resolver (a `require()`, or anything loaded outside Vite) picks `src/` too. Merge
  * the result with `mergeConfig`. `test.nodeOptions` is not a Vitest option and does nothing; `test.execArgv` reaches the workers.
  *
+ * When `process.env.CLDMV_TEST_TARGET` is `"dist"`, it applies no condition and returns an empty config (and never reads
+ * package.json), so the package resolves to its built `dist/` the way a consumer gets it. Any other value, or none, applies the condition.
+ *
  * @param {string | { name?: string, root?: string | URL }} [options] - The condition name, or where to read it from. With
  *   no name, it comes from `<root>/package.json` (default root: the current directory): the "." export's one `-dev`
  *   condition, otherwise the unscoped package name plus `-dev`.
- * @returns {{ resolve: { conditions: string[] }, ssr: { resolve: { conditions: string[] } }, test: { execArgv: string[] } }}
- *   A partial Vitest config.
+ * @returns {{ resolve?: { conditions: string[] }, ssr?: { resolve: { conditions: string[] } }, test?: { execArgv: string[] } }}
+ *   A partial Vitest config; empty when `CLDMV_TEST_TARGET` is `"dist"`.
  * @example
  * export default mergeConfig(base, mergeConfig(devCondition({ root: new URL("..", import.meta.url) }), defineConfig({ ... })));
  */
 export function devCondition(options = {}) {
+	if (process.env.CLDMV_TEST_TARGET === "dist") return {};
 	const { name, root = process.cwd() } = typeof options === "string" ? { name: options } : options;
 	const condition = name ?? conditionFromPackage(root instanceof URL ? fileURLToPath(root) : root);
 	return {
