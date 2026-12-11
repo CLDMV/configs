@@ -115,7 +115,7 @@
 		"@cldmv/fix-headers": "^2.6.1",
 		"@cldmv/jsonv": "^1.2.4",
 		"@cldmv/prettier-plugin-jsonv": "^1.2.4",
-		"@cldmv/vitest-runner": "^2.0.0",
+		"@cldmv/vitest-runner": "^2.0.2",
 		"@types/node": "^26.6.11",
 		"@vitest/coverage-v8": "^5.1.2",
 		"eslint": "^10.14.0",
