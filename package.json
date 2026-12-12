@@ -1,6 +1,6 @@
 {
 	"name": "@cldmv/configs",
-	"version": "1.7.0",
+	"version": "1.7.1",
 	"description": "CLDMV's shared tool configurations (ESLint, Prettier, Vitest, fix-headers) that CLDMV repos extend.",
 	"type": "module",
 	"license": "Apache-2.0",
@@ -72,7 +72,7 @@
 		"@eslint/css": "^2.0.1",
 		"@eslint/js": "^10.0.1",
 		"@eslint/json": "^2.1.1",
-		"@eslint/markdown": "^8.0.3",
+		"@eslint/markdown": "^9.0.0",
 		"globals": "^17.14.0"
 	},
 	"peerDependencies": {
@@ -115,14 +115,14 @@
 		"@cldmv/fix-headers": "^2.6.1",
 		"@cldmv/jsonv": "^1.2.4",
 		"@cldmv/prettier-plugin-jsonv": "^1.2.4",
-		"@cldmv/vitest-runner": "^1.11.4",
+		"@cldmv/vitest-runner": "^2.1.0",
 		"@types/node": "^26.6.11",
-		"@vitest/coverage-v8": "^5.0.5",
+		"@vitest/coverage-v8": "^5.1.2",
 		"eslint": "^10.14.0",
 		"prettier": "^3.9.9",
 		"typescript": "^6.0.3",
 		"vite": "^8.3.5",
-		"vitest": "^5.0.5"
+		"vitest": "^5.1.2"
 	},
 	"overrides": {
 		"katex": ">=0.19.1 <1.0.0",
