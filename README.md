@@ -16,7 +16,7 @@ Most of the configs are plain JSON (`fix-headers.json`, `prettier.json`) and one
 
 ### Latest: v1.7.1 (December 2026)
 
-- **Dev dependency update** — `@cldmv/vitest-runner` moves to 2.1.0, with `vitest` and `@vitest/coverage-v8` at 5.1.2. The shared configs and the CLI are unchanged ([#76](https://github.com/CLDMV/configs/pull/76), [#78](https://github.com/CLDMV/configs/pull/78), [#80](https://github.com/CLDMV/configs/pull/80)).
+- **Markdown lint fixes** — `@eslint/markdown` 9 no longer spends minutes on a long paragraph with nested parentheses ([#70](https://github.com/CLDMV/configs/issues/70)), and a bare URL in square brackets no longer crashes the run ([#81](https://github.com/CLDMV/configs/issues/81)). The dev tools move to `@cldmv/vitest-runner` 2.1.0, with `vitest` and `@vitest/coverage-v8` at 5.1.2 ([#76](https://github.com/CLDMV/configs/pull/76), [#78](https://github.com/CLDMV/configs/pull/78), [#80](https://github.com/CLDMV/configs/pull/80)).
 - [View full v1.7.1 Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.7.1.md)
 
 ### Recent Releases
