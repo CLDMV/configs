@@ -14,17 +14,17 @@ Most of the configs are plain JSON (`fix-headers.json`, `prettier.json`) and one
 
 ## ✨ What's New
 
-### Latest: v1.7.0 (December 2026)
+### Latest: v1.7.1 (December 2026)
 
-- **Test against `dist/`** — `devCondition()` applies no condition when `CLDMV_TEST_TARGET` is `dist`, so a repository can run its suite against the built package, the way a consumer gets it, without touching its vitest config. Any other value, or none, keeps the `<pkg>-dev` behavior ([#73](https://github.com/CLDMV/configs/pull/73)).
-- [View full v1.7.0 Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.7.0.md)
+- **Dev dependency update** — `@cldmv/vitest-runner` moves to 2.1.0, with `vitest` and `@vitest/coverage-v8` at 5.1.2. The shared configs and the CLI are unchanged ([#76](https://github.com/CLDMV/configs/pull/76), [#78](https://github.com/CLDMV/configs/pull/78), [#80](https://github.com/CLDMV/configs/pull/80)).
+- [View full v1.7.1 Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.7.1.md)
 
 ### Recent Releases
 
+- **v1.7.0** (December 2026) — `devCondition()` applies no condition when `CLDMV_TEST_TARGET` is `dist`, plus the `mark-implemented-dev` workflow ([Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.7.0.md))
 - **v1.6.0** (December 2026) — `cldmv-configs types build` and `types check` for separate `<pkg>-types` packages, plus the `cldmv/no-regex-in-tomatchobject` test lint rule ([Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.6.0.md))
 - **v1.5.1** (November 2026) — dev dependencies moved to the latest CLDMV tools and every header restamped with `@cldmv/fix-headers` 2.6.1; configs and CLI unchanged ([Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.5.1.md))
 - **v1.5.0** (November 2026) — Node-only ESLint base with opt-in `withBrowserGlobals()` and `withVitestGlobals()`, the dev floor in `devEngines`, and `@cldmv/eslint-plugin-jsonv` 2 ([Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.5.0.md))
-- **v1.4.0** (November 2026) — `devCondition()` in `vitest.config.mjs` for the `<pkg>-dev` export condition, plus dependency updates ([Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.4.0.md))
 
 📚 **For complete version history, see [docs/changelog/](https://github.com/CLDMV/configs/tree/master/docs/changelog/) and the [GitHub Releases](https://github.com/CLDMV/configs/releases).**
 
