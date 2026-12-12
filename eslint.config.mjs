@@ -7,7 +7,7 @@
  *	@Email: <Shinrai@users.noreply.github.com>
  *	-----
  *	@Last modified by: Nate Corcoran <CLDMV> (Shinrai@users.noreply.github.com)
- *	@Last modified time: 2026-11-28T22:40:50-08:00 (1795934450)
+ *	@Last modified time: 2026-12-12T06:09:32-08:00 (1797084572)
  *	-----
  *	@Copyright: Copyright (c) 2013-2026 Catalyzed Motivation Inc. All rights reserved.
  *
@@ -61,6 +61,57 @@ export function withBrowserGlobals(files = SCRIPT_FILES) {
 export function withVitestGlobals(files = VITEST_FILES) {
 	return { name: "cldmv/vitest-globals", files, languageOptions: { globals: { ...VITEST_GLOBALS } } };
 }
+
+/**
+ * Joins the text inside a node, including its descendants.
+ * @param {any} node - An mdast node.
+ * @returns {string} The text.
+ */
+const textOf = (node) => node.value ?? (node.children ?? []).map(textOf).join("");
+
+/**
+ * Replaces every run of children without a position by the single text node it came from, in place. The text node
+ * spans the gap between its positioned neighbours, or the parent's bounds when it has none.
+ * @param {any} parent - An mdast node that has a position.
+ * @returns {void}
+ */
+function restorePositions(parent) {
+	if (!parent.children) return;
+	const children = [];
+	for (let index = 0; index < parent.children.length; index++) {
+		const child = parent.children[index];
+		if (child.position) {
+			restorePositions(child);
+			children.push(child);
+			continue;
+		}
+		const run = [child];
+		while (parent.children[index + 1] && !parent.children[index + 1].position) run.push(parent.children[++index]);
+		const start = children.at(-1)?.position.end ?? parent.position.start;
+		const end = parent.children[index + 1]?.position.start ?? parent.position.end;
+		children.push({ type: "text", value: run.map(textOf).join(""), position: { start: { ...start }, end: { ...end } } });
+	}
+	parent.children = children;
+}
+
+/**
+ * Makes a Markdown language return only nodes with a position. It changes the language object itself: a repository
+ * that also registers `@eslint/markdown` must get the same plugin object, or ESLint refuses the second one.
+ * @param {any} language - `markdown.languages.gfm` from `@eslint/markdown`.
+ * @returns {void}
+ */
+function repairAutolinkPositions(language) {
+	const parse = language.parse;
+	language.parse = function (...args) {
+		const result = parse.apply(this, args);
+		if (result.ok) restorePositions(result.ast);
+		return result;
+	};
+}
+
+// For a bare URL or email right after `[`, the GFM parser replaces the paragraph's text node with text and link nodes
+// that have no `position`. Rules ask for a node's range, so the first one to do so ended the whole run (#81).
+repairAutolinkPositions(markdown.languages.gfm);
 
 /**
  * CLDMV's base ESLint flat config, exported as an array so a repository spreads it and appends its own blocks:
