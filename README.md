@@ -14,17 +14,17 @@ Most of the configs are plain JSON (`fix-headers.json`, `prettier.json`) and one
 
 ## ✨ What's New
 
-### Latest: v1.7.2 (December 2026)
+### Latest: v1.8.0 (December 2026)
 
-- **Test runner bump, no runtime change** — `@cldmv/vitest-runner` moves to 2.2.2, which loads `flatted` from its own dependencies and passes a `--config` through to the coverage merge ([#84](https://github.com/CLDMV/configs/pull/84), [#86](https://github.com/CLDMV/configs/pull/86)). Dev dependency only; no runtime code changed.
-- [View full v1.7.2 Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.7.2.md)
+- **The CLDMV company applies only to the maintainer's signing key** — the shared `fix-headers.json` now sets `company` to `{ "name": "CLDMV", "signers": ["Shinrai@users.noreply.github.com"] }`, so only names from that signing key get `<CLDMV>`. Other contributors set their own with `git config --global fixheaders.company "<Company>"` (or per repository, or `FIX_HEADERS_COMPANY`), or use `none` or `comment`. This needs `@cldmv/fix-headers` 2.7.0 or later, because older releases cannot read an object `company`; bump both packages together ([#88](https://github.com/CLDMV/configs/pull/88)).
+- [View full v1.8.0 Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.8.0.md)
 
 ### Recent Releases
 
+- **v1.7.2** (December 2026) — `@cldmv/vitest-runner` 2.2.2, a dev dependency bump with no runtime change ([Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.7.2.md))
 - **v1.7.1** (December 2026) — `@eslint/markdown` 9, which fixes a very slow lint on long paragraphs and a crash on bracketed bare URLs ([Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.7.1.md))
 - **v1.7.0** (December 2026) — `devCondition()` applies no condition when `CLDMV_TEST_TARGET` is `dist`, plus the `mark-implemented-dev` workflow ([Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.7.0.md))
 - **v1.6.0** (December 2026) — `cldmv-configs types build` and `types check` for separate `<pkg>-types` packages, plus the `cldmv/no-regex-in-tomatchobject` test lint rule ([Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.6.0.md))
-- **v1.5.1** (November 2026) — dev dependencies moved to the latest CLDMV tools and every header restamped with `@cldmv/fix-headers` 2.6.1; configs and CLI unchanged ([Changelog](https://github.com/CLDMV/configs/blob/master/docs/changelog/v1/v1.5.1.md))
 
 📚 **For complete version history, see [docs/changelog/](https://github.com/CLDMV/configs/tree/master/docs/changelog/) and the [GitHub Releases](https://github.com/CLDMV/configs/releases).**
 
