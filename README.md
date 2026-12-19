@@ -46,7 +46,7 @@ Most of the configs are plain JSON (`fix-headers.json`, `prettier.json`) and one
 
 ### Requirements
 
-- A tool that can extend a shared config. For fix-headers that is **v2.0.0 or later**: `extends` arrives in [CLDMV/fix-headers#88](https://github.com/CLDMV/fix-headers/pull/88), and several of the options this config sets (`fixCreatedDate`, `normalizeDateFormat`, `strictCreatedDate`) in [CLDMV/fix-headers#67](https://github.com/CLDMV/fix-headers/pull/67). Older releases cannot resolve `extends` and ignore those options. Use **v2.2.0 or later** for the author rules: from 2.2.0, `@Last modified by` changes only when a file's content was edited ([CLDMV/fix-headers#128](https://github.com/CLDMV/fix-headers/pull/128)).
+- A tool that can extend a shared config. For fix-headers that is **v2.0.0 or later**: `extends` arrives in [CLDMV/fix-headers#88](https://github.com/CLDMV/fix-headers/pull/88), and several of the options this config sets (`fixCreatedDate`, `normalizeDateFormat`, `strictCreatedDate`) in [CLDMV/fix-headers#67](https://github.com/CLDMV/fix-headers/pull/67). Older releases cannot resolve `extends` and ignore those options. Use **v2.2.0 or later** for the author rules: from 2.2.0, `@Last modified by` changes only when a file's content was edited ([CLDMV/fix-headers#128](https://github.com/CLDMV/fix-headers/pull/128)). Use **v2.7.0 or later** for the object form of `company`; older releases do not support it.
 - For `prettier.json`, **Prettier 3** with a config file that can import JSON (`prettier.config.mjs`). Repositories that format `.jsonv` files also install [`@cldmv/prettier-plugin-jsonv`](https://github.com/CLDMV/prettier-plugin-jsonv), an optional peer dependency of this package.
 - For `eslint.config.mjs`, **ESLint 10** (`eslint/config` supplies `defineConfig`, and the `@eslint/js` it uses requires ESLint 10) and a flat config file that can import an ES module.
 - For `vitest.config.mjs`, **Vitest 4 or 5** (the `peerDependencies` range is `^4.0.0 || ^5.0.0`; the base uses only options both versions accept) and a Vitest config file that can import an ES module. Coverage with the `v8` provider also needs `@vitest/coverage-v8` at the Vitest version.
@@ -292,7 +292,7 @@ Each file is exposed through `package.json` `exports`, so it resolves by its spe
 {
 	"includeFolders": ["."],
 	"useGpgSignerAuthor": true,
-	"company": "CLDMV",
+	"company": { "name": "CLDMV", "signers": ["Shinrai@users.noreply.github.com"] },
 	"companyName": "Catalyzed Motivation Inc.",
 	"copyrightStartYear": 2013,
 	"forceAuthorUpdate": false,
@@ -304,25 +304,29 @@ Each file is exposed through `package.json` `exports`, so it resolves by its spe
 }
 ```
 
-| Option                          | Value                         | Effect                                                                                                                                                       |
-| ------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `includeFolders`                | `["."]`                       | Scan the whole project; ignore files (`.gitignore` and everything else git honours) still exclude what they list                                             |
-| `useGpgSignerAuthor`            | `true`                        | Take the `@Author` name from the user ID of the OpenPGP key git signs commits with                                                                           |
-| `company`                       | `"CLDMV"`                     | Write `@Author` as `Name <CLDMV>`                                                                                                                            |
-| `companyName`                   | `"Catalyzed Motivation Inc."` | The copyright holder in `@Copyright`. fix-headers v2 has no built-in holder and otherwise reads it from the manifest author (`CLDMV`)                        |
-| `copyrightStartYear`            | `2013`                        | The first year of the `@Copyright` range, for every file                                                                                                     |
-| `forceAuthorUpdate`             | `false`                       | Never rewrite an existing `@Author` / `@Email`; they record who created the file. A missing value is still filled in                                         |
-| `forceLastModifiedAuthorUpdate` | `false`                       | `@Last modified by` follows real edits: it changes only when a file's content was edited, not when fix-headers only rewrites the header (fix-headers 2.2.0+) |
-| `fixCreatedDate`                | `true`                        | Move an existing `@Date` back to the oldest of itself, the file's first git commit and its filesystem creation time                                          |
-| `normalizeDateFormat`           | `true`                        | Write every header date in the git `%aI` form (`2026-03-01T17:59:32-08:00`)                                                                                  |
-| `strictCreatedDate`             | `true`                        | With `--check`, fail on an `@Date` later than the file's first commit or creation time instead of only warning                                               |
-| `margin`                        | `1`                           | One blank line between the header and the file's next content. The fix-headers default is two, which prettier collapses to one                               |
+| Option                          | Value                                   | Effect                                                                                                                                                                                                                    |
+| ------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `includeFolders`                | `["."]`                                 | Scan the whole project; ignore files (`.gitignore` and everything else git honours) still exclude what they list                                                                                                          |
+| `useGpgSignerAuthor`            | `true`                                  | Take the `@Author` name from the user ID of the OpenPGP key git signs commits with                                                                                                                                        |
+| `company`                       | `{ "name": "CLDMV", "signers": [...] }` | Write `@Author` as `Name <CLDMV>`, only for names from a signing key whose email matches `signers`. Anyone else gets their own company or none; see [Your name and company in headers](#your-name-and-company-in-headers) |
+| `companyName`                   | `"Catalyzed Motivation Inc."`           | The copyright holder in `@Copyright`. fix-headers v2 has no built-in holder and otherwise reads it from the manifest author (`CLDMV`)                                                                                     |
+| `copyrightStartYear`            | `2013`                                  | The first year of the `@Copyright` range, for every file                                                                                                                                                                  |
+| `forceAuthorUpdate`             | `false`                                 | Never rewrite an existing `@Author` / `@Email`; they record who created the file. A missing value is still filled in                                                                                                      |
+| `forceLastModifiedAuthorUpdate` | `false`                                 | `@Last modified by` follows real edits: it changes only when a file's content was edited, not when fix-headers only rewrites the header (fix-headers 2.2.0+)                                                              |
+| `fixCreatedDate`                | `true`                                  | Move an existing `@Date` back to the oldest of itself, the file's first git commit and its filesystem creation time                                                                                                       |
+| `normalizeDateFormat`           | `true`                                  | Write every header date in the git `%aI` form (`2026-03-01T17:59:32-08:00`)                                                                                                                                               |
+| `strictCreatedDate`             | `true`                                  | With `--check`, fail on an `@Date` later than the file's first commit or creation time instead of only warning                                                                                                            |
+| `margin`                        | `1`                                     | One blank line between the header and the file's next content. The fix-headers default is two, which prettier collapses to one                                                                                            |
 
 An existing `@Author` is never rewritten: it records who created the file, and this config sets `forceAuthorUpdate` to `false` explicitly so the decision is visible and wins over anything earlier in an `extends` chain. A repository can turn it on in its own config for a one-off migration of old author names.
 
 `@Last modified by` records the last person to edit the file. With fix-headers 2.2.0 or later it changes only when the file's content was edited; a run that only rewrites the header (date format, spacing, a corrected `@Date`) updates `@Last modified time` but keeps `@Last modified by`. This config therefore sets `forceLastModifiedAuthorUpdate` to `false` as well. With fix-headers before 2.2.0 that setting keeps the existing `@Last modified by` on every run, so upgrade fix-headers alongside this config.
 
 The full description of every option is in the [fix-headers README](https://github.com/CLDMV/fix-headers#readme).
+
+### Your name and company in headers
+
+The company in this config applies only to names that come from a signing key whose email matches one of `signers`, a list of email globs (`*` any characters, case-insensitive). Everyone else gets no company tag unless they set their own. Set it once with `git config --global fixheaders.company "<Company>"`, for one repository by running the same command without `--global`, or with the `FIX_HEADERS_COMPANY` environment variable. The value is a company name, `comment` (the company written in the signing key's user ID comment, for example `Jane Doe (Example Corp) <jane@example.com>` gives `Example Corp`), or `none` for no tag at all. This needs fix-headers 2.7.0 or later, which is also the first version that reads an object `company`.
 
 ### Using it by URL
 
