@@ -87,6 +87,7 @@ function fitsMember(value, member) {
 	if (type === "string[]") return Array.isArray(value) && value.every((item) => typeof item === "string");
 	if (type.startsWith("Array<")) return Array.isArray(value);
 	if (type.startsWith("Record<")) return typeof value === "object" && value !== null && !Array.isArray(value);
+	if (type.startsWith("{")) return typeof value === "object" && value !== null && !Array.isArray(value);
 	return false;
 }
 

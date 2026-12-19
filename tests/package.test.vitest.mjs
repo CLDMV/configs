@@ -113,7 +113,7 @@ describe("exports", () => {
 
 	it("imports fix-headers.json as a JSON module by its public specifier", async () => {
 		const mod = await import("@cldmv/configs/fix-headers.json", { with: { type: "json" } });
-		expect(mod.default).toMatchObject({ company: "CLDMV", includeFolders: ["."] });
+		expect(mod.default).toMatchObject({ company: { name: "CLDMV", signers: ["Shinrai@users.noreply.github.com"] }, includeFolders: ["."] });
 	});
 
 	it("imports prettier.json as a JSON module by its public specifier", async () => {
