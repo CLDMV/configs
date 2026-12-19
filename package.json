@@ -112,7 +112,7 @@
 		"prepare": "node -e \"import('./.githooks/install.mjs').catch(()=>{})\""
 	},
 	"devDependencies": {
-		"@cldmv/fix-headers": "^2.6.1",
+		"@cldmv/fix-headers": "^2.7.0",
 		"@cldmv/jsonv": "^1.2.4",
 		"@cldmv/prettier-plugin-jsonv": "^1.2.4",
 		"@cldmv/vitest-runner": "^2.2.2",
