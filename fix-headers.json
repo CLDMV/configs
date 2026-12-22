@@ -4,6 +4,7 @@
 	"company": { "name": "CLDMV", "signers": ["Shinrai@users.noreply.github.com"] },
 	"companyName": "Catalyzed Motivation Inc.",
 	"copyrightStartYear": 2013,
+	"license": true,
 	"forceAuthorUpdate": false,
 	"forceLastModifiedAuthorUpdate": false,
 	"fixCreatedDate": true,
